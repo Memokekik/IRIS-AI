@@ -43,6 +43,18 @@ Metin/Markdown içeriği `POST /v1/knowledge/documents` ile eklenir. Gövde alan
 
 Bu sürüm dosya yükleme veya anlamsal/vektör arama yapmaz; metin içeriği alır ve temel sözcük eşleştirmesi kullanır. Belge içeriği güvenilmeyen referans verisidir; talimat veya çalıştırılabilir kod olarak yorumlanmamalıdır. Kimlik doğrulama henüz eklenmediğinden servis yalnızca yerel/geliştirme ortamında kullanılmalıdır.
 
+## Planlama ve görev yönetimi (5. aşama)
+
+IRIS görevleri yalnızca planlar ve takip eder; bu uç noktalar dış sistemlerde işlem yapmaz ve finansal emir vermez.
+
+- `POST /v1/tasks`: görev oluşturur. Alanlar: `owner_id`, `title`, isteğe bağlı `description`, `steps`, `priority` (low/normal/high) ve `due_at`.
+- `GET /v1/tasks?owner_id=...`: görevleri listeler; isteğe bağlı `status` filtresi kullanılabilir.
+- `GET /v1/tasks/{id}?owner_id=...`: görev ayrıntısını getirir.
+- `PATCH /v1/tasks/{id}/status`: `owner_id` ve yeni `status` alır.
+- `DELETE /v1/tasks/{id}?owner_id=...`: görevi siler.
+
+Durumlar: `planned`, `in_progress`, `completed`, `cancelled`. Tamamlanan veya iptal edilen görevler terminal durumdur. Görevler SQLite üzerinde kalıcıdır ve owner_id ile kapsamlanır. Bu sürümde görevler otomatik yürütülmez.
+
 ## Sağlayıcı seçimi
 
 `.env` içinde `IRIS_PROVIDER` değerini `mock`, `gemini`, `groq` veya `openrouter` yapın. İlgili API anahtarını ve istenirse model adını aynı dosyada tanımlayın.
