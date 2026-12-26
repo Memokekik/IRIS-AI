@@ -55,7 +55,13 @@ IRIS görevleri yalnızca planlar ve takip eder; bu uç noktalar dış sistemler
 
 Durumlar: `planned`, `in_progress`, `completed`, `cancelled`. Tamamlanan veya iptal edilen görevler terminal durumdur. Görevler SQLite üzerinde kalıcıdır ve owner_id ile kapsamlanır. Bu sürümde görevler otomatik yürütülmez.
 
-## Sağlayıcı seçimi
+
+## Kontrollü çoklu ajan sistemi (6. aşama)
+
+`POST /v1/agents/run` isteği `owner_id` ve `request` alır. Sabit sırayla planner, researcher, analyst ve reviewer rolleri çalışır. Her ajan yalnızca metin analizi üretir; araç, kod, harici işlem veya finansal emir çalıştırmaz. Her çağrının zaman aşımı 30 saniye, istek sınırı 4.000 karakter ve ajan çıktısı sınırı 4.000 karakterdir. Bir ajan hata verirse zincir durur. Yanıt `analysis_only` durumunu ve boş `executed_actions` listesini içerir.
+
+Bu aşama ajanların önerilerini otomatik uygulamaz. Kullanıcı onayı, kimlik doğrulama ve yetkilendirme eklenmeden servis internete açık dağıtılmamalıdır.
+\n## Sağlayıcı seçimi
 
 `.env` içinde `IRIS_PROVIDER` değerini `mock`, `gemini`, `groq` veya `openrouter` yapın. İlgili API anahtarını ve istenirse model adını aynı dosyada tanımlayın.
 
