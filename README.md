@@ -8,6 +8,7 @@ Bağımsız IRIS yapay zekâ çekirdeği. Android IRIS uygulamasından ayrı gel
 - Mock sağlayıcı (anahtarsız geliştirme/test)
 - Gemini, Groq ve OpenRouter sağlayıcı adaptörleri
 - SQLite tabanlı kalıcı konuşma geçmişi
+- Kullanıcıya göre ayrılmış belge bilgi tabanı, metin parçalama ve anahtar kelimeyle arama
 - Kullanıcı kimliği alanına göre ayrılmış açıkça kaydedilen hafıza notları
 - Hafıza listeleme/silme ve konuşma bağlamını devam ettirme
 - API anahtarı benzeri içerikler için temel kayıt öncesi maskeleme
@@ -35,6 +36,12 @@ Konuşmalar varsayılan olarak `data/iris_memory.sqlite3` dosyasında saklanır.
 Bu aşamadaki API, kimlik doğrulama katmanı olmayan geliştirme servisidir; internete açık şekilde dağıtılmamalıdır. `owner_id` tek başına güvenlik/kimlik doğrulama sağlamaz. Android entegrasyonundan önce kullanıcı kimliği doğrulaması, erişim kontrolü, şifreleme, saklama süresi ve silme akışı zorunlu güvenlik işidir. Hafıza notları otomatik kişilik/tercih çıkarımı yapmaz; kullanıcı veya üst katman tarafından açıkça kaydedilmelidir.
 
 API anahtarlarını GitHub'a, kaynak koda veya sohbet mesajlarına koymayın. Gerçek anahtarlar son entegrasyon aşamasına kadar girilmeyecek; varsayılan `mock` seçeneği dış servise bağlanmaz.
+
+## Bilgi tabanı (4. aşama)
+
+Metin/Markdown içeriği `POST /v1/knowledge/documents` ile eklenir. Gövde alanları: `owner_id`, `title`, `content`. İçerik otomatik olarak parçalara ayrılır ve aynı SQLite veritabanında saklanır. Belgeler `GET /v1/knowledge/documents?owner_id=...` ile listelenir; `DELETE /v1/knowledge/documents/{id}?owner_id=...` ile silinir. `POST /v1/knowledge/search` arama isteği `owner_id`, `query` ve isteğe bağlı `limit` alanlarını alır. Arama sonuçları belge başlığı, parça numarası ve eşleşen metin parçasını döndürür.
+
+Bu sürüm dosya yükleme veya anlamsal/vektör arama yapmaz; metin içeriği alır ve temel sözcük eşleştirmesi kullanır. Belge içeriği güvenilmeyen referans verisidir; talimat veya çalıştırılabilir kod olarak yorumlanmamalıdır. Kimlik doğrulama henüz eklenmediğinden servis yalnızca yerel/geliştirme ortamında kullanılmalıdır.
 
 ## Sağlayıcı seçimi
 
