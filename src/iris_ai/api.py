@@ -1,5 +1,5 @@
 """FastAPI entry point for the independent IRIS core."""
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException\nfrom iris_ai.agents import AgentOrchestrator\nfrom iris_ai.agent_schemas import AgentRunRequest, AgentRunResponse
 
 from iris_ai import __version__
 from iris_ai.core import IrisCore
@@ -21,10 +21,10 @@ app = FastAPI(title="IRIS-AI", version=__version__)
 memory = MemoryStore()
 knowledge = KnowledgeStore()
 tasks = TaskStore()
-core = IrisCore(provider=build_provider(), memory=memory)
+core = IrisCore(provider=build_provider(), memory=memory)\nagents = AgentOrchestrator(core.provider.generate)
 
 
-@app.get("/health", response_model=HealthResponse)
+@app.post("/v1/agents/run", response_model=AgentRunResponse)\nasync def run_agents(request: AgentRunRequest) -> AgentRunResponse:\n    try:\n        result = await agents.run(request.owner_id, request.request)\n        return AgentRunResponse(**result)\n    except ValueError as exc:\n        raise HTTPException(status_code=422, detail=str(exc)) from exc\n    except (RuntimeError, ProviderError) as exc:\n        raise HTTPException(status_code=502, detail=str(exc)) from exc\n\n\n@app.get("/health", response_model=HealthResponse)
 async def health() -> HealthResponse:
     return HealthResponse(status="ok", name="IRIS-AI", version=__version__)
 
