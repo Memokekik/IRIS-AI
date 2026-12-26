@@ -7,8 +7,10 @@ Bağımsız IRIS yapay zekâ çekirdeği. Android IRIS uygulamasından ayrı gel
 - Modüler Python çekirdeği ve FastAPI sohbet API'si
 - Mock sağlayıcı (anahtarsız geliştirme/test)
 - Gemini, Groq ve OpenRouter sağlayıcı adaptörleri
-- Ortam değişkenleriyle sağlayıcı/model seçimi
-- Sağlayıcı hatalarını güvenli biçimde API yanıtına dönüştürme
+- SQLite tabanlı kalıcı konuşma geçmişi
+- Kullanıcı kimliği alanına göre ayrılmış açıkça kaydedilen hafıza notları
+- Hafıza listeleme/silme ve konuşma bağlamını devam ettirme
+- API anahtarı benzeri içerikler için temel kayıt öncesi maskeleme
 - Otomatik test altyapısı
 
 ## Çalıştırma
@@ -26,11 +28,17 @@ uvicorn iris_ai.api:app --reload --app-dir src
 
 API dokümantasyonu: `/docs`; sağlık kontrolü: `/health`.
 
+## Kalıcı hafıza
+
+Konuşmalar varsayılan olarak `data/iris_memory.sqlite3` dosyasında saklanır. Konuşma isteğinde aynı `conversation_id` gönderilirse son mesajlar modele bağlam olarak aktarılır. Hafıza notları açıkça `POST /v1/memories` ile kaydedilir; `GET /v1/memories?owner_id=...` ile listelenir ve `DELETE /v1/memories/{id}?owner_id=...` ile silinir.
+
+Bu aşamadaki API, kimlik doğrulama katmanı olmayan geliştirme servisidir; internete açık şekilde dağıtılmamalıdır. `owner_id` tek başına güvenlik/kimlik doğrulama sağlamaz. Android entegrasyonundan önce kullanıcı kimliği doğrulaması, erişim kontrolü, şifreleme, saklama süresi ve silme akışı zorunlu güvenlik işidir. Hafıza notları otomatik kişilik/tercih çıkarımı yapmaz; kullanıcı veya üst katman tarafından açıkça kaydedilmelidir.
+
+API anahtarlarını GitHub'a, kaynak koda veya sohbet mesajlarına koymayın. Gerçek anahtarlar son entegrasyon aşamasına kadar girilmeyecek; varsayılan `mock` seçeneği dış servise bağlanmaz.
+
 ## Sağlayıcı seçimi
 
-`.env` içinde `IRIS_PROVIDER` değerini `mock`, `gemini`, `groq` veya `openrouter` yapın. İlgili API anahtarını ve istenirse model adını aynı dosyada tanımlayın. Varsayılan `mock` seçeneği dış servise bağlanmaz.
-
-Gerçek API anahtarlarını GitHub'a, kaynak koda veya sohbet mesajlarına koymayın. `.env` dosyası Git tarafından yok sayılır.
+`.env` içinde `IRIS_PROVIDER` değerini `mock`, `gemini`, `groq` veya `openrouter` yapın. İlgili API anahtarını ve istenirse model adını aynı dosyada tanımlayın.
 
 ## Yol haritası
 

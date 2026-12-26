@@ -16,6 +16,18 @@ class ChatResponse(BaseModel):
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
 
 
+class MemoryWriteRequest(BaseModel):
+    owner_id: str = Field(min_length=1, max_length=128)
+    content: str = Field(min_length=1, max_length=2000)
+
+
+class MemoryItem(BaseModel):
+    id: int
+    owner_id: str
+    content: str
+    created_at: str
+
+
 class HealthResponse(BaseModel):
     status: str
     name: str
