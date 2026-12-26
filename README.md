@@ -79,3 +79,14 @@ Bu aşama ajanların önerilerini otomatik uygulamaz. Kullanıcı onayı, kimlik
 10. Android entegrasyonu
 
 Bu depo mevcut Android IRIS uygulamasından bağımsızdır. Değişiklikler test edilip gözden geçirilmeden Android uygulamasına entegre edilmez.
+
+
+## Ölçülebilir öğrenme ve değerlendirme döngüsü (7. aşama)
+
+IRIS yanıtları için kullanıcı tarafından açıkça gönderilen 1–5 puan, düzeltme/geri bildirim, beklenen yanıt ve gerçek yanıt kayıtları SQLite üzerinde saklanır. Kayıtlar `owner_id` ile ayrılır ve API anahtarı benzeri sırlar kayıt öncesinde maskelenir.
+
+- `POST /v1/evaluations`: değerlendirme kaydı ekler. Zorunlu alanlar: `owner_id`, `category`, `prompt`, `actual_output`, `rating` (1–5). `expected_output` ve `feedback` isteğe bağlıdır.
+- `GET /v1/evaluations?owner_id=...`: son değerlendirmeleri listeler; `limit` en fazla 100'dür.
+- `GET /v1/evaluations/summary?owner_id=...`: toplam kayıt, ortalama puan, olumlu (4–5) ve olumsuz (1–2) sayıları ile olumlu oranını döndürür.
+
+Bu aşama ölçüm ve geri bildirim biriktirir; model ağırlıklarını, sistem talimatlarını veya kaynak kodunu otomatik değiştirmez. Gerçek öğrenme/iyileştirme adımları sonraki sürümlerde test ve insan onayıyla yapılacaktır. Servis hâlâ kimlik doğrulamasız geliştirme API'sidir; `owner_id` tek başına erişim kontrolü değildir.
