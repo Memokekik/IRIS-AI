@@ -9,6 +9,8 @@ from iris_ai.knowledge_schemas import (
     KnowledgeSearchResult,
 )
 from iris_ai.memory import MemoryStore
+from iris_ai.tasks import TaskStore
+from iris_ai.task_schemas import TaskCreateRequest, TaskResponse, TaskStatusUpdate
 from iris_ai.providers.errors import ProviderError
 from iris_ai.providers.factory import build_provider
 from iris_ai.schemas import (
@@ -18,6 +20,7 @@ from iris_ai.schemas import (
 app = FastAPI(title="IRIS-AI", version=__version__)
 memory = MemoryStore()
 knowledge = KnowledgeStore()
+tasks = TaskStore()
 core = IrisCore(provider=build_provider(), memory=memory)
 
 
@@ -78,3 +81,46 @@ async def search_knowledge(request: KnowledgeSearchRequest) -> list[KnowledgeSea
         KnowledgeSearchResult(**item)
         for item in knowledge.search(request.owner_id, request.query, request.limit)
     ]
+
+
+@app.post("/v1/tasks", response_model=TaskResponse)
+async def create_task(request: TaskCreateRequest) -> TaskResponse:
+    try:
+        return TaskResponse(**tasks.create_task(
+            request.owner_id, request.title, request.description,
+            request.steps, request.priority, request.due_at,
+        ))
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@app.get("/v1/tasks", response_model=list[TaskResponse])
+async def list_tasks(owner_id: str, status: str | None = None) -> list[TaskResponse]:
+    try:
+        return [TaskResponse(**item) for item in tasks.list_tasks(owner_id, status)]
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@app.get("/v1/tasks/{task_id}", response_model=TaskResponse)
+async def get_task(task_id: int, owner_id: str) -> TaskResponse:
+    item = tasks.get_task(owner_id, task_id)
+    if item is None:
+        raise HTTPException(status_code=404, detail="Task not found")
+    return TaskResponse(**item)
+
+
+@app.patch("/v1/tasks/{task_id}/status", response_model=TaskResponse)
+async def update_task_status(task_id: int, request: TaskStatusUpdate) -> TaskResponse:
+    try:
+        item = tasks.update_status(request.owner_id, task_id, request.status)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    if item is None:
+        raise HTTPException(status_code=404, detail="Task not found")
+    return TaskResponse(**item)
+
+
+@app.delete("/v1/tasks/{task_id}")
+async def delete_task(task_id: int, owner_id: str) -> dict[str, bool]:
+    return {"deleted": tasks.delete_task(owner_id, task_id)}
