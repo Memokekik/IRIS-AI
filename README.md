@@ -1,2 +1,56 @@
 # IRIS-AI
-Independent AI Core – Memory, Reasoning, Multi-Agent and Learning System
+
+Bağımsız IRIS yapay zekâ çekirdeği. Android IRIS uygulamasından ayrı geliştirilir; olgunlaştığında güvenli bir API üzerinden uygulamaya bağlanır.
+
+## Mevcut kapsam
+
+- Modüler Python çekirdeği ve FastAPI sohbet API'si
+- Mock sağlayıcı (anahtarsız geliştirme/test)
+- Gemini, Groq ve OpenRouter sağlayıcı adaptörleri
+- SQLite tabanlı kalıcı konuşma geçmişi
+- Kullanıcı kimliği alanına göre ayrılmış açıkça kaydedilen hafıza notları
+- Hafıza listeleme/silme ve konuşma bağlamını devam ettirme
+- API anahtarı benzeri içerikler için temel kayıt öncesi maskeleme
+- Otomatik test altyapısı
+
+## Çalıştırma
+
+Python 3.11 veya üzeri gerekir.
+
+```bash
+python -m venv .venv
+source .venv/bin/activate
+pip install -e ".[dev]"
+cp .env.example .env
+pytest
+uvicorn iris_ai.api:app --reload --app-dir src
+```
+
+API dokümantasyonu: `/docs`; sağlık kontrolü: `/health`.
+
+## Kalıcı hafıza
+
+Konuşmalar varsayılan olarak `data/iris_memory.sqlite3` dosyasında saklanır. Konuşma isteğinde aynı `conversation_id` gönderilirse son mesajlar modele bağlam olarak aktarılır. Hafıza notları açıkça `POST /v1/memories` ile kaydedilir; `GET /v1/memories?owner_id=...` ile listelenir ve `DELETE /v1/memories/{id}?owner_id=...` ile silinir.
+
+Bu aşamadaki API, kimlik doğrulama katmanı olmayan geliştirme servisidir; internete açık şekilde dağıtılmamalıdır. `owner_id` tek başına güvenlik/kimlik doğrulama sağlamaz. Android entegrasyonundan önce kullanıcı kimliği doğrulaması, erişim kontrolü, şifreleme, saklama süresi ve silme akışı zorunlu güvenlik işidir. Hafıza notları otomatik kişilik/tercih çıkarımı yapmaz; kullanıcı veya üst katman tarafından açıkça kaydedilmelidir.
+
+API anahtarlarını GitHub'a, kaynak koda veya sohbet mesajlarına koymayın. Gerçek anahtarlar son entegrasyon aşamasına kadar girilmeyecek; varsayılan `mock` seçeneği dış servise bağlanmaz.
+
+## Sağlayıcı seçimi
+
+`.env` içinde `IRIS_PROVIDER` değerini `mock`, `gemini`, `groq` veya `openrouter` yapın. İlgili API anahtarını ve istenirse model adını aynı dosyada tanımlayın.
+
+## Yol haritası
+
+1. Temel çekirdek ve API
+2. Çoklu model sağlayıcıları
+3. Kalıcı hafıza
+4. Bilgi tabanı ve belge arama
+5. Planlama ve görev yönetimi
+6. Kontrollü çoklu ajan sistemi
+7. Ölçülebilir öğrenme/değerlendirme döngüsü
+8. Ses arayüzü
+9. Uzmanlık modülleri
+10. Android entegrasyonu
+
+Bu depo mevcut Android IRIS uygulamasından bağımsızdır. Değişiklikler test edilip gözden geçirilmeden Android uygulamasına entegre edilmez.
