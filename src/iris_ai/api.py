@@ -11,6 +11,8 @@ from iris_ai.knowledge_schemas import (
     KnowledgeSearchResult,
 )
 from iris_ai.memory import MemoryStore
+from iris_ai.evaluations import EvaluationStore
+from iris_ai.evaluation_schemas import EvaluationItem, EvaluationSummary, EvaluationWriteRequest
 from iris_ai.tasks import TaskStore
 from iris_ai.task_schemas import TaskCreateRequest, TaskResponse, TaskStatusUpdate
 from iris_ai.providers.errors import ProviderError
@@ -23,6 +25,7 @@ app = FastAPI(title="IRIS-AI", version=__version__)
 memory = MemoryStore()
 knowledge = KnowledgeStore()
 tasks = TaskStore()
+evaluations = EvaluationStore()
 core = IrisCore(provider=build_provider(), memory=memory)
 agents = AgentOrchestrator(core.provider.generate)
 
@@ -138,3 +141,25 @@ async def update_task_status(task_id: int, request: TaskStatusUpdate) -> TaskRes
 @app.delete("/v1/tasks/{task_id}")
 async def delete_task(task_id: int, owner_id: str) -> dict[str, bool]:
     return {"deleted": tasks.delete_task(owner_id, task_id)}
+
+
+@app.post("/v1/evaluations", response_model=EvaluationItem)
+async def add_evaluation(request: EvaluationWriteRequest) -> EvaluationItem:
+    try:
+        return EvaluationItem(**evaluations.add(
+            request.owner_id, request.category, request.prompt,
+            request.actual_output, request.rating, request.expected_output,
+            request.feedback,
+        ))
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@app.get("/v1/evaluations", response_model=list[EvaluationItem])
+async def list_evaluations(owner_id: str, limit: int = 50) -> list[EvaluationItem]:
+    return [EvaluationItem(**item) for item in evaluations.list(owner_id, limit)]
+
+
+@app.get("/v1/evaluations/summary", response_model=EvaluationSummary)
+async def evaluation_summary(owner_id: str) -> EvaluationSummary:
+    return EvaluationSummary(**evaluations.summary(owner_id))
