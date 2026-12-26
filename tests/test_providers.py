@@ -17,7 +17,9 @@ class FakeAsyncClient:
 
     async def post(self, url, **kwargs):
         request = httpx.Request("POST", url, params=kwargs.get("params"))
-        return await self.handler(request)
+        response = await self.handler(request)
+        response.request = request
+        return response
 
 
 @pytest.mark.asyncio
