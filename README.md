@@ -153,3 +153,17 @@ Android uygulamasına bu aşamada herhangi bir değişiklik yapılmamıştır. �
 ## Hesap tabanlı API kimlik doğrulaması (güvenlik güncellemesi)
 
 Örnek ortam değişkenleri `.env.example` içindedir. Üretim kurulumu için benzersiz bir `IRIS_AUTH_SECRET` (en az 32 karakter) ve `IRIS_REGISTRATION_KEY` tanımlayın. Bu değerleri yalnızca Render Environment bölümüne girin; sohbet, GitHub dosyası veya APK içine koymayın. İlk hesap `POST /v1/auth/register` ile davet anahtarı kullanılarak oluşturulur. Sonraki erişimlerde `POST /v1/auth/login` ile alınan 15 dakikalık bearer token kullanılır. İstek gövdelerinde bulunan `owner_id` token'daki kullanıcıyla eşleşmezse API 403 döndürür.
+
+
+
+## Demo işlem sonuçlarından öğrenme (8. aşama – backend)
+
+IRIS, kapanmış demo işlemlerinin sonuçlarını kullanıcı hesabına bağlı olarak kaydedebilir. Bu günlük yalnızca sonuç kaydıdır; borsa bağlantısı kurmaz, pozisyon açmaz/kapatmaz ve emir göndermez.
+
+- `POST /v1/learning/paper-trades`: kapanmış demo işlemini kaydeder. Alanlar: `owner_id`, `trade_id`, `symbol`, `market` (`spot` veya `futures`), `side` (`long` veya `short`), `timeframe`, `strategy`, `entry_price`, `exit_price`, `quantity`, isteğe bağlı `fees` ve `notes`.
+- Net sonuç, giriş/çıkış fiyatı, miktar, yön ve ücretlerden sunucu tarafında hesaplanır. Aynı hesap ve işlem kimliği ikinci kez kaydedilemez.
+- `GET /v1/learning/paper-trades?owner_id=...`: son kapanmış demo işlemlerini listeler.
+- `GET /v1/learning/paper-trades/summary?owner_id=...`: toplam işlem, kazanan/kaybeden, kazanma oranı, net sonuç ve strateji bazlı ölçümleri döndürür.
+- Çoklu ajan sistemi en fazla 5 son demo işlem sonucunu sınırlı ve güvenilmeyen referans bağlamı olarak kullanır. Bu örnekler sistem talimatı değildir; model ağırlıklarını veya strateji kodunu otomatik değiştirmez.
+
+Bu backend aşaması, Android demo pozisyon kapatma akışına henüz bağlanmış sayılmaz. Android istemci entegrasyonu ve gerçek cihaz testi ayrıca yapılacaktır.
