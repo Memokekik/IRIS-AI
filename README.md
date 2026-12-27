@@ -90,3 +90,14 @@ IRIS yanıtları için kullanıcı tarafından açıkça gönderilen 1–5 puan,
 - `GET /v1/evaluations/summary?owner_id=...`: toplam kayıt, ortalama puan, olumlu (4–5) ve olumsuz (1–2) sayıları ile olumlu oranını döndürür.
 
 Bu aşama ölçüm ve geri bildirim biriktirir; model ağırlıklarını, sistem talimatlarını veya kaynak kodunu otomatik değiştirmez. Gerçek öğrenme/iyileştirme adımları sonraki sürümlerde test ve insan onayıyla yapılacaktır. Servis hâlâ kimlik doğrulamasız geliştirme API'sidir; `owner_id` tek başına erişim kontrolü değildir.
+
+
+## Ses arayüzü (8. aşama – temel API)
+
+Bu aşama sesli asistan için cihazdan bağımsız bir metin geçidi sağlar:
+
+- `POST /v1/voice/wake`: cihazın konuşmayı metne çevirdikten sonra gönderdiği metnin başında `IRIS` uyandırma kelimesi olup olmadığını kontrol eder.
+- `POST /v1/voice/command`: tanınan konuşmayı normal sohbet çekirdeğine aktarır ve yanıt metnini döndürür. Android istemcisi bu yanıtı cihazın metin-konuşma (TTS) motoruyla seslendirebilir.
+- Uyandırma kelimesi büyük/küçük harfe duyarsızdır ve yalnızca cümlenin başında aranır.
+
+**Gizlilik ve mevcut sınır:** Sunucu mikrofonu açmaz, ses kaydetmez veya ham ses dosyası almaz. Mikrofon izni, cihaz üzerinde konuşma tanıma, yerel/çevrimdışı uyandırma kelimesi dinleme, konuşmacı doğrulama ve TTS Android entegrasyonunda yapılacaktır. Bu repo aşamasındaki endpoint yalnızca tanınmış metinle çalışır; gerçek cihazda sürekli dinleme veya sesli yanıt henüz tamamlanmış sayılmaz. Sürekli dinleme açıkça kullanıcı tarafından etkinleştirilmeli, görünür bir kontrolle kapatılabilmeli ve pil/mahremiyet etkileri sınırlandırılmalıdır.

@@ -14,6 +14,8 @@ from iris_ai.memory import MemoryStore
 from iris_ai.evaluations import EvaluationStore
 from iris_ai.evaluation_schemas import EvaluationItem, EvaluationSummary, EvaluationWriteRequest
 from iris_ai.tasks import TaskStore
+from iris_ai.voice import detect_wake_word, clean_voice_command
+from iris_ai.voice_schemas import (WakeWordRequest, WakeWordResponse, VoiceCommandRequest, VoiceCommandResponse)
 from iris_ai.task_schemas import TaskCreateRequest, TaskResponse, TaskStatusUpdate
 from iris_ai.providers.errors import ProviderError
 from iris_ai.providers.factory import build_provider
@@ -163,3 +165,27 @@ async def list_evaluations(owner_id: str, limit: int = 50) -> list[EvaluationIte
 @app.get("/v1/evaluations/summary", response_model=EvaluationSummary)
 async def evaluation_summary(owner_id: str) -> EvaluationSummary:
     return EvaluationSummary(**evaluations.summary(owner_id))
+
+
+@app.post("/v1/voice/wake", response_model=WakeWordResponse)
+async def voice_wake(request: WakeWordRequest) -> WakeWordResponse:
+    result = detect_wake_word(request.transcript)
+    return WakeWordResponse(detected=result.detected, command=result.command)
+
+
+@app.post("/v1/voice/command", response_model=VoiceCommandResponse)
+async def voice_command(request: VoiceCommandRequest) -> VoiceCommandResponse:
+    message = clean_voice_command(request.transcript)
+    if not message:
+        raise HTTPException(status_code=422, detail="No command was recognized after the wake word")
+    try:
+        response = await core.chat(ChatRequest(
+            message=message, conversation_id=request.conversation_id
+        ))
+        return VoiceCommandResponse(
+            reply=response.reply,
+            conversation_id=response.conversation_id,
+            provider=response.provider,
+        )
+    except ProviderError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
