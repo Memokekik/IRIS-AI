@@ -35,7 +35,8 @@ app = FastAPI(title="IRIS-AI", version=__version__)
 
 @app.middleware("http")
 async def protect_api(request: Request, call_next):
-    if request.url.path == "/health":
+    # Public documentation and health checks; all application API routes remain protected.
+    if request.url.path in {"/health", "/docs", "/openapi.json", "/redoc", "/favicon.ico"}:
         return await call_next(request)
 
     configured_token = os.getenv("IRIS_API_TOKEN", "").strip()
