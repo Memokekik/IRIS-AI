@@ -49,7 +49,7 @@ def custom_openapi():
         for method, operation in path_item.items():
             if not isinstance(operation, dict):
                 continue
-            operation["security"] = [] if path == "/health" else [{"BearerAuth": []}]
+            operation["security"] = [] if path == "/health" or path.startswith("/v1/auth/") else [{"BearerAuth": []}]
     app.openapi_schema = schema
     return app.openapi_schema
 
