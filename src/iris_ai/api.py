@@ -171,9 +171,10 @@ agents = AgentOrchestrator(core.provider.generate, evaluations)
 
 
 @app.post("/v1/agents/run", response_model=AgentRunResponse)
-async def run_agents(request: AgentRunRequest) -> AgentRunResponse:
+async def run_agents(request: AgentRunRequest, http_request: Request) -> AgentRunResponse:
+    owner_id = _assert_owner(http_request, request.owner_id)
     try:
-        result = await agents.run(request.owner_id, request.request)
+        result = await agents.run(owner_id, request.request)
         return AgentRunResponse(**result)
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
@@ -195,56 +196,64 @@ async def chat(request: ChatRequest) -> ChatResponse:
 
 
 @app.get("/v1/memories", response_model=list[MemoryItem])
-async def list_memories(owner_id: str) -> list[MemoryItem]:
+async def list_memories(owner_id: str, request: Request) -> list[MemoryItem]:
+    owner_id = _assert_owner(request, owner_id)
     return [MemoryItem(**item) for item in memory.list_memories(owner_id)]
 
 
 @app.post("/v1/memories", response_model=MemoryItem)
-async def add_memory(request: MemoryWriteRequest) -> MemoryItem:
+async def add_memory(request: MemoryWriteRequest, http_request: Request) -> MemoryItem:
+    owner_id = _assert_owner(http_request, request.owner_id)
     try:
-        return MemoryItem(**memory.add_memory(request.owner_id, request.content))
+        return MemoryItem(**memory.add_memory(owner_id, request.content))
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
 
 
 @app.delete("/v1/memories/{memory_id}")
-async def delete_memory(memory_id: int, owner_id: str) -> dict[str, bool]:
+async def delete_memory(memory_id: int, owner_id: str, request: Request) -> dict[str, bool]:
+    owner_id = _assert_owner(request, owner_id)
     return {"deleted": memory.delete_memory(owner_id, memory_id)}
 
 
 @app.post("/v1/knowledge/documents", response_model=KnowledgeDocument)
-async def add_knowledge_document(request: KnowledgeDocumentWrite) -> KnowledgeDocument:
+async def add_knowledge_document(request: KnowledgeDocumentWrite, http_request: Request) -> KnowledgeDocument:
+    owner_id = _assert_owner(http_request, request.owner_id)
     try:
         return KnowledgeDocument(**knowledge.add_document(
-            request.owner_id, request.title, request.content
+            owner_id, request.title, request.content
         ))
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
 
 
 @app.get("/v1/knowledge/documents", response_model=list[KnowledgeDocument])
-async def list_knowledge_documents(owner_id: str) -> list[KnowledgeDocument]:
+async def list_knowledge_documents(owner_id: str, request: Request) -> list[KnowledgeDocument]:
+    owner_id = _assert_owner(request, owner_id)
     return [KnowledgeDocument(**item) for item in knowledge.list_documents(owner_id)]
 
 
 @app.delete("/v1/knowledge/documents/{document_id}")
-async def delete_knowledge_document(document_id: int, owner_id: str) -> dict[str, bool]:
+async def delete_knowledge_document(document_id: int, owner_id: str, request: Request) -> dict[str, bool]:
+    owner_id = _assert_owner(request, owner_id)
     return {"deleted": knowledge.delete_document(owner_id, document_id)}
 
 
 @app.post("/v1/knowledge/search", response_model=list[KnowledgeSearchResult])
-async def search_knowledge(request: KnowledgeSearchRequest) -> list[KnowledgeSearchResult]:
+async def search_knowledge(request: KnowledgeSearchRequest, http_request: Request) -> list[KnowledgeSearchResult]:
+    owner_id = _assert_owner(http_request, request.owner_id)
     return [
         KnowledgeSearchResult(**item)
-        for item in knowledge.search(request.owner_id, request.query, request.limit)
+        for item in knowledge.search(owner_id, request.query, request.limit)
     ]
 
 
 @app.post("/v1/tasks", response_model=TaskResponse)
-async def create_task(request: TaskCreateRequest) -> TaskResponse:
+async def create_task(request: TaskCreateRequest, http_request: Request) -> TaskResponse:
+    owner_id = _assert_owner(http_request, request.owner_id)
     try:
         return TaskResponse(**tasks.create_task(
-            request.owner_id, request.title, request.description,
+            owner_id, request.title, request.description,
             request.steps, request.priority, request.due_at,
         ))
     except ValueError as exc:
@@ -252,7 +261,8 @@ async def create_task(request: TaskCreateRequest) -> TaskResponse:
 
 
 @app.get("/v1/tasks", response_model=list[TaskResponse])
-async def list_tasks(owner_id: str, status: str | None = None) -> list[TaskResponse]:
+async def list_tasks(owner_id: str, request: Request, status: str | None = None) -> list[TaskResponse]:
+    owner_id = _assert_owner(request, owner_id)
     try:
         return [TaskResponse(**item) for item in tasks.list_tasks(owner_id, status)]
     except ValueError as exc:
@@ -260,7 +270,8 @@ async def list_tasks(owner_id: str, status: str | None = None) -> list[TaskRespo
 
 
 @app.get("/v1/tasks/{task_id}", response_model=TaskResponse)
-async def get_task(task_id: int, owner_id: str) -> TaskResponse:
+async def get_task(task_id: int, owner_id: str, request: Request) -> TaskResponse:
+    owner_id = _assert_owner(request, owner_id)
     item = tasks.get_task(owner_id, task_id)
     if item is None:
         raise HTTPException(status_code=404, detail="Task not found")
@@ -268,9 +279,10 @@ async def get_task(task_id: int, owner_id: str) -> TaskResponse:
 
 
 @app.patch("/v1/tasks/{task_id}/status", response_model=TaskResponse)
-async def update_task_status(task_id: int, request: TaskStatusUpdate) -> TaskResponse:
+async def update_task_status(task_id: int, request: TaskStatusUpdate, http_request: Request) -> TaskResponse:
+    owner_id = _assert_owner(http_request, request.owner_id)
     try:
-        item = tasks.update_status(request.owner_id, task_id, request.status)
+        item = tasks.update_status(owner_id, task_id, request.status)
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     if item is None:
@@ -279,15 +291,17 @@ async def update_task_status(task_id: int, request: TaskStatusUpdate) -> TaskRes
 
 
 @app.delete("/v1/tasks/{task_id}")
-async def delete_task(task_id: int, owner_id: str) -> dict[str, bool]:
+async def delete_task(task_id: int, owner_id: str, request: Request) -> dict[str, bool]:
+    owner_id = _assert_owner(request, owner_id)
     return {"deleted": tasks.delete_task(owner_id, task_id)}
 
 
 @app.post("/v1/evaluations", response_model=EvaluationItem)
-async def add_evaluation(request: EvaluationWriteRequest) -> EvaluationItem:
+async def add_evaluation(request: EvaluationWriteRequest, http_request: Request) -> EvaluationItem:
+    owner_id = _assert_owner(http_request, request.owner_id)
     try:
         return EvaluationItem(**evaluations.add(
-            request.owner_id, request.category, request.prompt,
+            owner_id, request.category, request.prompt,
             request.actual_output, request.rating, request.expected_output,
             request.feedback,
         ))
@@ -296,12 +310,14 @@ async def add_evaluation(request: EvaluationWriteRequest) -> EvaluationItem:
 
 
 @app.get("/v1/evaluations", response_model=list[EvaluationItem])
-async def list_evaluations(owner_id: str, limit: int = 50) -> list[EvaluationItem]:
+async def list_evaluations(owner_id: str, request: Request, limit: int = 50) -> list[EvaluationItem]:
+    owner_id = _assert_owner(request, owner_id)
     return [EvaluationItem(**item) for item in evaluations.list(owner_id, limit)]
 
 
 @app.get("/v1/evaluations/summary", response_model=EvaluationSummary)
-async def evaluation_summary(owner_id: str) -> EvaluationSummary:
+async def evaluation_summary(owner_id: str, request: Request) -> EvaluationSummary:
+    owner_id = _assert_owner(request, owner_id)
     return EvaluationSummary(**evaluations.summary(owner_id))
 
 
