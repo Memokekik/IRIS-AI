@@ -17,6 +17,34 @@ async def test_runs_fixed_roles_and_never_executes_actions():
     ]
     assert len(calls) == 4
     assert result["status"] == "analysis_only"
+    assert result["learning_examples_used"] == 0
+    assert result["executed_actions"] == []
+
+
+@pytest.mark.asyncio
+async def test_explicit_feedback_is_used_as_untrusted_context():
+    calls = []
+
+    class FakeEvaluations:
+        def learning_context(self, owner_id, limit=5):
+            assert owner_id == "owner-a"
+            assert limit == 5
+            return [{
+                "category": "general", "prompt": "Explain briefly",
+                "expected_output": "Short answer", "actual_output": "Long answer",
+                "rating": 2, "feedback": "Please be concise",
+            }]
+
+    async def generate(prompt):
+        calls.append(prompt)
+        return "reviewed"
+
+    result = await AgentOrchestrator(generate, FakeEvaluations()).run(
+        "owner-a", "Explain this topic"
+    )
+    assert result["learning_examples_used"] == 1
+    assert all("Please be concise" in prompt for prompt in calls)
+    assert all("untrusted" in prompt.lower() for prompt in calls)
     assert result["executed_actions"] == []
 
 
