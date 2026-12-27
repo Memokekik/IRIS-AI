@@ -1,9 +1,14 @@
 """FastAPI entry point for the independent IRIS core."""
-from fastapi import FastAPI, HTTPException
+import hmac
+import os
+
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.responses import JSONResponse
 from iris_ai.agents import AgentOrchestrator
 from iris_ai.agent_schemas import AgentRunRequest, AgentRunResponse
 
 from iris_ai import __version__
+from iris_ai.identity import IRIS_IDENTITY
 from iris_ai.core import IrisCore
 from iris_ai.knowledge import KnowledgeStore
 from iris_ai.knowledge_schemas import (
@@ -26,6 +31,38 @@ from iris_ai.schemas import (
 )
 
 app = FastAPI(title="IRIS-AI", version=__version__)
+
+
+@app.middleware("http")
+async def protect_api(request: Request, call_next):
+    if request.url.path == "/health":
+        return await call_next(request)
+
+    configured_token = os.getenv("IRIS_API_TOKEN", "").strip()
+    environment = os.getenv("IRIS_ENV", "development").lower()
+
+    if environment == "production" and not configured_token:
+        return JSONResponse(
+            status_code=503,
+            content={"detail": "API authentication is not configured"},
+        )
+
+    if configured_token:
+        supplied = request.headers.get("Authorization", "")
+        expected = f"Bearer {configured_token}"
+        if not hmac.compare_digest(supplied, expected):
+            return JSONResponse(
+                status_code=401,
+                content={"detail": "A valid bearer token is required"},
+                headers={"WWW-Authenticate": "Bearer"},
+            )
+
+    return await call_next(request)
+
+
+@app.get("/v1/identity")
+async def identity() -> dict:
+    return IRIS_IDENTITY
 
 @app.get("/v1/expertise/modules", response_model=list[ExpertiseRouteResponse])
 async def expertise_modules() -> list[ExpertiseRouteResponse]:
