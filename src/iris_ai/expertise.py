@@ -65,7 +65,7 @@ MODULES: tuple[ExpertiseModule, ...] = (
 
 def _normalize(value: str) -> str:
     return (
-        value.casefold()
+        value.casefold().replace("\\u0307", "")
         .replace("ı", "i")
         .replace("ş", "s")
         .replace("ğ", "g")
@@ -77,7 +77,7 @@ def _normalize(value: str) -> str:
 
 def _tokens(value: str) -> tuple[str, ...]:
     """Normalize Turkish text and split it into whole-word tokens."""
-    return tuple(re.findall(r"[^\\W_]+", _normalize(value), flags=re.UNICODE))
+    return tuple(re.findall(r"[^\W_]+", _normalize(value), flags=re.UNICODE))
 
 
 def _keyword_matches(question_tokens: tuple[str, ...], keyword: str) -> bool:
