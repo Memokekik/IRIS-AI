@@ -1,6 +1,7 @@
 """Deterministic expertise routing and bounded domain instructions."""
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 
 
@@ -17,7 +18,7 @@ MODULES: tuple[ExpertiseModule, ...] = (
     ExpertiseModule(
         module_id="crypto_analysis",
         name="Kripto ve teknik analiz",
-        description="Kripto piyasaları, fiyat hareketi, grafik formasyonları ve risk açıklamaları.",
+        description="Kripto piyasaları, fiyat hareketleri, grafik formasyonları ve risk açıklamaları.",
         keywords=(
             "kripto", "coin", "bitcoin", "btc", "ethereum", "eth", "binance",
             "grafik", "mum", "formasyon", "destek", "direnç", "hacim",
@@ -64,9 +65,8 @@ MODULES: tuple[ExpertiseModule, ...] = (
 
 def _normalize(value: str) -> str:
     return (
-        value.casefold()
+        value.casefold().replace("\\u0307", "")
         .replace("ı", "i")
-        .replace("İ", "i")
         .replace("ş", "s")
         .replace("ğ", "g")
         .replace("ü", "u")
@@ -75,12 +75,31 @@ def _normalize(value: str) -> str:
     )
 
 
+def _tokens(value: str) -> tuple[str, ...]:
+    """Normalize Turkish text and split it into whole-word tokens."""
+    return tuple(re.findall(r"[^\W_]+", _normalize(value), flags=re.UNICODE))
+
+
+def _keyword_matches(question_tokens: tuple[str, ...], keyword: str) -> bool:
+    keyword_tokens = _tokens(keyword)
+    if not keyword_tokens:
+        return False
+    if len(keyword_tokens) == 1:
+        return keyword_tokens[0] in question_tokens
+    width = len(keyword_tokens)
+    return any(
+        question_tokens[index:index + width] == keyword_tokens
+        for index in range(len(question_tokens) - width + 1)
+    )
+
+
 def route_expertise(question: str) -> ExpertiseModule:
-    """Choose the strongest keyword-matched module; default safely to research."""
-    normalized = _normalize(question)
+    """Choose the strongest whole-word keyword match; default safely to research."""
+    question_tokens = _tokens(question)
     scores = {
         module.module_id: sum(
-            1 for keyword in module.keywords if _normalize(keyword) in normalized
+            1 for keyword in module.keywords
+            if _keyword_matches(question_tokens, keyword)
         )
         for module in MODULES
     }
