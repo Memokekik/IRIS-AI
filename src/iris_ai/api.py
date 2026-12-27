@@ -4,6 +4,7 @@ import os
 
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import JSONResponse
+from fastapi.openapi.utils import get_openapi
 from iris_ai.agents import AgentOrchestrator
 from iris_ai.agent_schemas import AgentRunRequest, AgentRunResponse
 
@@ -31,6 +32,25 @@ from iris_ai.schemas import (
 )
 
 app = FastAPI(title="IRIS-AI", version=__version__)
+
+
+def custom_openapi():
+    if app.openapi_schema:
+        return app.openapi_schema
+    schema = get_openapi(title=app.title, version=app.version, routes=app.routes)
+    schema.setdefault("components", {}).setdefault("securitySchemes", {})["BearerAuth"] = {
+        "type": "http", "scheme": "bearer", "bearerFormat": "JWT"
+    }
+    schema["security"] = [{"BearerAuth": []}]
+    if "/health" in schema.get("paths", {}):
+        for operation in schema["paths"]["/health"].values():
+            if isinstance(operation, dict):
+                operation["security"] = []
+    app.openapi_schema = schema
+    return app.openapi_schema
+
+
+app.openapi = custom_openapi
 
 
 @app.middleware("http")
