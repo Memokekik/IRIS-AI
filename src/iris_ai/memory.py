@@ -44,15 +44,22 @@ class MemoryStore:
             db.execute("""
                 CREATE TABLE IF NOT EXISTS messages (
                     id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    owner_id TEXT NOT NULL DEFAULT 'default',
                     conversation_id TEXT NOT NULL,
                     role TEXT NOT NULL CHECK(role IN ('user', 'assistant')),
                     content TEXT NOT NULL,
                     created_at TEXT NOT NULL
                 )
             """)
+            # Migrate databases created before owner-scoped conversation history.
+            columns = {row["name"] for row in db.execute("PRAGMA table_info(messages)")}
+            if "owner_id" not in columns:
+                db.execute(
+                    "ALTER TABLE messages ADD COLUMN owner_id TEXT NOT NULL DEFAULT 'default'"
+                )
             db.execute("""
-                CREATE INDEX IF NOT EXISTS idx_messages_conversation
-                ON messages(conversation_id, id)
+                CREATE INDEX IF NOT EXISTS idx_messages_owner_conversation
+                ON messages(owner_id, conversation_id, id)
             """)
             db.execute("""
                 CREATE TABLE IF NOT EXISTS memories (
@@ -68,21 +75,29 @@ class MemoryStore:
                 ON memories(owner_id, id)
             """)
 
-    def save_message(self, conversation_id: str, role: str, content: str) -> None:
+    def save_message(
+        self, conversation_id: str, role: str, content: str,
+        owner_id: str = "default",
+    ) -> None:
         if role not in {"user", "assistant"}:
             raise ValueError("role must be user or assistant")
         now = datetime.now(timezone.utc).isoformat()
         with self._connect() as db:
             db.execute(
-                "INSERT INTO messages(conversation_id, role, content, created_at) VALUES (?, ?, ?, ?)",
-                (conversation_id, role, redact_secrets(content), now),
+                """INSERT INTO messages(owner_id, conversation_id, role, content, created_at)
+                   VALUES (?, ?, ?, ?, ?)""",
+                (owner_id, conversation_id, role, redact_secrets(content), now),
             )
 
-    def recent_messages(self, conversation_id: str, limit: int = 12) -> list[dict[str, str]]:
+    def recent_messages(
+        self, conversation_id: str, limit: int = 12, owner_id: str = "default",
+    ) -> list[dict[str, str]]:
         with self._connect() as db:
             rows = db.execute(
-                "SELECT role, content FROM messages WHERE conversation_id = ? ORDER BY id DESC LIMIT ?",
-                (conversation_id, max(1, min(limit, 50))),
+                """SELECT role, content FROM messages
+                   WHERE owner_id = ? AND conversation_id = ?
+                   ORDER BY id DESC LIMIT ?""",
+                (owner_id, conversation_id, max(1, min(limit, 50))),
             ).fetchall()
         return [{"role": row["role"], "content": row["content"]} for row in reversed(rows)]
 
@@ -115,7 +130,10 @@ class MemoryStore:
             )
         return cursor.rowcount > 0
 
-    def clear_conversation(self, conversation_id: str) -> int:
+    def clear_conversation(self, conversation_id: str, owner_id: str = "default") -> int:
         with self._connect() as db:
-            cursor = db.execute("DELETE FROM messages WHERE conversation_id = ?", (conversation_id,))
+            cursor = db.execute(
+                "DELETE FROM messages WHERE owner_id = ? AND conversation_id = ?",
+                (owner_id, conversation_id),
+            )
         return cursor.rowcount
