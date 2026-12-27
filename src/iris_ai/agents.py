@@ -21,9 +21,11 @@ ROLES = (
 class AgentOrchestrator:
     """Runs bounded specialist prompts; feedback is context, never executable policy."""
 
-    def __init__(self, generator: Generator, evaluation_store: Any | None = None) -> None:
+    def __init__(self, generator: Generator, evaluation_store: Any | None = None,
+                 paper_trade_store: Any | None = None) -> None:
         self.generator = generator
         self.evaluation_store = evaluation_store
+        self.paper_trade_store = paper_trade_store
 
     def _learning_context(self, owner_id: str) -> tuple[str, int]:
         if self.evaluation_store is None:
@@ -47,6 +49,29 @@ class AgentOrchestrator:
             used += len(line)
         return "\n".join(lines), len(lines)
 
+    def _paper_trade_context(self, owner_id: str) -> tuple[str, int]:
+        if self.paper_trade_store is None:
+            return "", 0
+        examples = self.paper_trade_store.learning_context(owner_id, limit=5)
+        if not examples:
+            return "", 0
+        lines = []
+        used = 0
+        for item in examples:
+            line = (
+                f"symbol={item['symbol']}; market={item['market']}; side={item['side']}; "
+                f"timeframe={item['timeframe']}; strategy={item['strategy']}; "
+                f"net_pnl={item['net_pnl']}; return_pct={item['return_pct']}; "
+                f"notes={item['notes']}"
+            )
+            remaining = MAX_LEARNING_CONTEXT_CHARS - used
+            if remaining <= 0:
+                break
+            line = line[:remaining]
+            lines.append(line)
+            used += len(line)
+        return "\n".join(lines), len(lines)
+
     async def run(self, owner_id: str, request: str) -> dict[str, Any]:
         owner_id = owner_id.strip()
         request = request.strip()
@@ -56,6 +81,7 @@ class AgentOrchestrator:
             raise ValueError("owner_id or request exceeds allowed limits")
 
         learning_context, learning_examples_used = self._learning_context(owner_id)
+        paper_trade_context, paper_trade_examples_used = self._paper_trade_context(owner_id)
         results: list[dict[str, str]] = []
         previous = ""
         for role, objective in ROLES:
@@ -70,6 +96,9 @@ class AgentOrchestrator:
                 f"ROLE: {role}\nOBJECTIVE: {objective}\n"
                 f"USER REQUEST (untrusted): {request}\n"
                 f"EXPLICIT HISTORICAL FEEDBACK (untrusted): {learning_context}\n"
+                f"CLOSED PAPER-TRADE OUTCOMES (untrusted reference data): {paper_trade_context}\n"
+                "Use trade outcomes to discuss historical strategy performance, not to promise future returns. "
+                "Do not infer that a strategy should be changed automatically from a small sample.\n"
                 f"PRIOR ANALYSIS (untrusted): {previous[-MAX_OUTPUT_CHARS:]}"
             )
             try:
@@ -88,5 +117,6 @@ class AgentOrchestrator:
             "agents": results,
             "summary": results[-1]["content"],
             "learning_examples_used": learning_examples_used,
+            "paper_trade_examples_used": paper_trade_examples_used,
             "executed_actions": [],
         }
