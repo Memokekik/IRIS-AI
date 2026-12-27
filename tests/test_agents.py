@@ -67,3 +67,31 @@ async def test_stops_on_agent_failure():
 
     with pytest.raises(RuntimeError, match="provider unavailable"):
         await AgentOrchestrator(generate).run("owner", "hello")
+
+
+
+@pytest.mark.asyncio
+async def test_closed_paper_trade_outcomes_are_used_as_untrusted_context():
+    calls = []
+
+    class FakePaperTrades:
+        def learning_context(self, owner_id, limit=5):
+            assert owner_id == "owner-a"
+            assert limit == 5
+            return [{
+                "symbol": "BTCUSDT", "market": "spot", "side": "long",
+                "timeframe": "1h", "strategy": "breakout",
+                "net_pnl": 12.5, "return_pct": 2.5, "notes": "volume confirmed",
+            }]
+
+    async def generate(prompt):
+        calls.append(prompt)
+        return "reviewed"
+
+    result = await AgentOrchestrator(
+        generate, paper_trade_store=FakePaperTrades()
+    ).run("owner-a", "Review my demo strategy")
+    assert result["paper_trade_examples_used"] == 1
+    assert all("BTCUSDT" in prompt for prompt in calls)
+    assert all("untrusted" in prompt.lower() for prompt in calls)
+    assert result["executed_actions"] == []

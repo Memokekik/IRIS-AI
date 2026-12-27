@@ -18,4 +18,5 @@ class AgentRunResponse(BaseModel):
     agents: list[AgentResult]
     summary: str
     learning_examples_used: int = 0
+    paper_trade_examples_used: int = 0
     executed_actions: list[str]

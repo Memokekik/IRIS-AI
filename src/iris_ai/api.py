@@ -23,6 +23,8 @@ from iris_ai.evaluations import EvaluationStore
 from iris_ai.expertise import list_expertise_modules, route_expertise
 from iris_ai.expertise_schemas import (ExpertiseAskRequest, ExpertiseAskResponse, ExpertiseRouteRequest, ExpertiseRouteResponse)
 from iris_ai.evaluation_schemas import EvaluationItem, EvaluationSummary, EvaluationWriteRequest
+from iris_ai.learning_schemas import PaperTradeWriteRequest, PaperTradeItem, PaperTradeSummary
+from iris_ai.paper_trades import PaperTradeStore
 from iris_ai.tasks import TaskStore
 from iris_ai.voice import detect_wake_word, clean_voice_command
 from iris_ai.voice_schemas import (WakeWordRequest, WakeWordResponse, VoiceCommandRequest, VoiceCommandResponse)
@@ -166,8 +168,9 @@ memory = MemoryStore()
 knowledge = KnowledgeStore()
 tasks = TaskStore()
 evaluations = EvaluationStore()
+paper_trades = PaperTradeStore()
 core = IrisCore(provider=build_provider(), memory=memory)
-agents = AgentOrchestrator(core.provider.generate, evaluations)
+agents = AgentOrchestrator(core.provider.generate, evaluations, paper_trades)
 
 
 @app.post("/v1/agents/run", response_model=AgentRunResponse)
@@ -321,6 +324,33 @@ async def list_evaluations(owner_id: str, request: Request, limit: int = 50) -> 
 async def evaluation_summary(owner_id: str, request: Request) -> EvaluationSummary:
     owner_id = _assert_owner(request, owner_id)
     return EvaluationSummary(**evaluations.summary(owner_id))
+
+
+@app.post("/v1/learning/paper-trades", response_model=PaperTradeItem)
+async def add_paper_trade(request: PaperTradeWriteRequest, http_request: Request) -> PaperTradeItem:
+    owner_id = _assert_owner(http_request, request.owner_id)
+    try:
+        item = paper_trades.add(
+            owner_id, request.trade_id, request.symbol, request.market, request.side,
+            request.timeframe, request.strategy, request.entry_price, request.exit_price,
+            request.quantity, request.fees, request.notes,
+        )
+        return PaperTradeItem(**item)
+    except ValueError as exc:
+        status = 409 if "already been recorded" in str(exc) else 422
+        raise HTTPException(status_code=status, detail=str(exc)) from exc
+
+
+@app.get("/v1/learning/paper-trades", response_model=list[PaperTradeItem])
+async def list_paper_trades(owner_id: str, request: Request, limit: int = 50) -> list[PaperTradeItem]:
+    owner_id = _assert_owner(request, owner_id)
+    return [PaperTradeItem(**item) for item in paper_trades.list(owner_id, limit)]
+
+
+@app.get("/v1/learning/paper-trades/summary", response_model=PaperTradeSummary)
+async def paper_trade_learning_summary(owner_id: str, request: Request) -> PaperTradeSummary:
+    owner_id = _assert_owner(request, owner_id)
+    return PaperTradeSummary(**paper_trades.summary(owner_id))
 
 
 @app.post("/v1/voice/wake", response_model=WakeWordResponse)
