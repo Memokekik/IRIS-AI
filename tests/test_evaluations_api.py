@@ -9,7 +9,7 @@ def test_evaluation_endpoints_register():
     assert "/v1/evaluations/summary" in paths
 
 
-def test_evaluation_api_records_feedback_and_summary(monkeypatch):
+def test_evaluation_api_records_feedback_and_summary(monkeypatch, token_headers):
     class FakeStore:
         def add(self, owner_id, category, prompt, actual_output, rating,
                 expected_output="", feedback=""):
@@ -32,18 +32,18 @@ def test_evaluation_api_records_feedback_and_summary(monkeypatch):
     response = client.post("/v1/evaluations", json={
         "owner_id": "tester", "category": "general", "prompt": "question",
         "actual_output": "answer", "rating": 5, "feedback": "helpful",
-    })
+    }, headers=token_headers("tester"))
     assert response.status_code == 200
     assert response.json()["rating"] == 5
-    summary = client.get("/v1/evaluations/summary?owner_id=tester")
+    summary = client.get("/v1/evaluations/summary?owner_id=tester", headers=token_headers("tester"))
     assert summary.status_code == 200
     assert summary.json()["total"] == 0
 
 
-def test_evaluation_api_rejects_invalid_rating():
+def test_evaluation_api_rejects_invalid_rating(token_headers):
     client = TestClient(api.app)
     response = client.post("/v1/evaluations", json={
         "owner_id": "tester", "category": "general", "prompt": "question",
         "actual_output": "answer", "rating": 8,
-    })
+    }, headers=token_headers("tester"))
     assert response.status_code == 422

@@ -8,7 +8,7 @@ def test_agents_endpoint_is_registered():
     assert "/v1/agents/run" in paths
 
 
-def test_agents_endpoint_returns_bounded_analysis(monkeypatch):
+def test_agents_endpoint_returns_bounded_analysis(monkeypatch, token_headers):
     async def fake_run(owner_id, request):
         return {
             "owner_id": owner_id,
@@ -23,6 +23,7 @@ def test_agents_endpoint_returns_bounded_analysis(monkeypatch):
     response = client.post(
         "/v1/agents/run",
         json={"owner_id": "test-owner", "request": "Analyze this safely"},
+        headers=token_headers("test-owner"),
     )
     assert response.status_code == 200
     assert response.json()["status"] == "analysis_only"

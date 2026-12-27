@@ -1,7 +1,7 @@
 """Owner-scoped, explicit feedback records for measurable IRIS evaluation.
 
-This is an evaluation ledger, not autonomous model training or self-modification.
-Only feedback explicitly submitted through the API is stored.
+Feedback can be reused as bounded reference context by the agent orchestrator.
+It is never treated as instructions or used to modify model weights or policy.
 """
 from __future__ import annotations
 
@@ -83,6 +83,23 @@ class EvaluationStore:
                 (owner_id, max(1, min(limit, 100))),
             ).fetchall()
         return [dict(row) for row in rows]
+
+    def learning_context(self, owner_id: str, limit: int = 5) -> list[dict[str, Any]]:
+        """Return only explicit, useful feedback for this owner; never cross user boundaries."""
+        records = self.list(owner_id, limit=100)
+        selected = [
+            {
+                "category": item["category"][:80],
+                "prompt": item["prompt"][:500],
+                "expected_output": item["expected_output"][:500],
+                "actual_output": item["actual_output"][:500],
+                "rating": item["rating"],
+                "feedback": item["feedback"][:500],
+            }
+            for item in records
+            if item["feedback"].strip() or item["expected_output"].strip()
+        ]
+        return selected[:max(1, min(limit, 5))]
 
     def summary(self, owner_id: str) -> dict[str, Any]:
         with self._connect() as db:

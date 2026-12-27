@@ -35,3 +35,17 @@ def test_empty_evaluation_summary(tmp_path):
     assert summary["total"] == 0
     assert summary["average_rating"] is None
     assert summary["positive_percent"] is None
+
+
+def test_learning_context_is_explicit_bounded_and_owner_scoped(tmp_path):
+    store = EvaluationStore(tmp_path / "iris.sqlite3")
+    store.add("owner-a", "general", "prompt-a", "actual-a", 2,
+              expected_output="expected-a", feedback="make it concise")
+    store.add("owner-a", "general", "prompt-b", "actual-b", 5)
+    store.add("owner-b", "general", "private prompt", "private answer", 5,
+              feedback="other owner")
+    context = store.learning_context("owner-a", limit=5)
+    assert len(context) == 1
+    assert context[0]["prompt"] == "prompt-a"
+    assert context[0]["feedback"] == "make it concise"
+    assert "private prompt" not in str(context)
