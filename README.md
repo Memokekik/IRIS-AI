@@ -127,12 +127,16 @@ IRIS'in sabit kimliği `src/iris_ai/identity.py` içinde tanımlıdır. Sohbet �
 
 ### API erişim koruması
 
-- `IRIS_ENV=development`: yerel geliştirme kolaylığı için token zorunlu değildir.
-- `IRIS_API_TOKEN` tanımlanırsa `/health` dışındaki tüm uç noktalar `Authorization: Bearer <token>` ister.
-- `IRIS_ENV=production` iken token yoksa API güvenli biçimde 503 döndürür; korumasız biçimde çalışmaz.
-- Token karşılaştırması sabit zamanlı karşılaştırmayla yapılır. Token kaynak koda veya GitHub'a yazılmamalıdır.
+- `POST /v1/auth/register`: kullanıcı adı/parola ile hesap oluşturur ve 15 dakikalık imzalı erişim token'ı verir.
+- `POST /v1/auth/login`: parola doğrulamasından sonra yeni erişim token'ı üretir.
+- Parolalar PBKDF2-HMAC-SHA256 (310.000 tur, benzersiz salt) ile hash'lenir; düz metin saklanmaz.
+- Tüm uygulama uç noktaları `Authorization: Bearer <access_token>` ister. Token HS256 imzalıdır, 15 dakika geçerlidir ve `IRIS_AUTH_SECRET` ile doğrulanır.
+- Her kullanıcıya ait hafıza, bilgi tabanı, görev ve değerlendirme uç noktalarında istek içindeki `owner_id` doğrulanmış hesapla eşleşmek zorundadır.
+- Sohbet ve ses konuşma kimlikleri kullanıcı kimliğiyle kapsamlanır; farklı hesaplar aynı conversation_id gönderse bile geçmişleri karışmaz.
+- Üretimde `IRIS_REGISTRATION_KEY` zorunludur; yeni hesap açmak için davet anahtarı gerekir. `IRIS_AUTH_SECRET` en az 32 karakter olmalı, kaynak koda veya GitHub'a yazılmamalıdır.
+- `/health`, dokümantasyon ve kayıt/giriş uç noktaları dışında API erişimi doğrulanmış token gerektirir.
 
-Bu, Android'e bağlanmadan önceki temel geçiş kapısıdır; tek başına tam kullanıcı kimlik doğrulaması, kullanıcı bazlı yetkilendirme, TLS, anahtar rotasyonu veya veri şifrelemesinin yerini tutmaz. Üretim dağıtımından önce bunlar ayrıca tamamlanmalıdır.
+Bu uygulama, ortak statik API anahtarından daha güçlü hesap bazlı erişim kontrolü sağlar. Erişim token'ları 15 dakikada sona erer; bu sürümde refresh token, hesap kurtarma, MFA ve oturum iptali henüz yoktur. Üretimde HTTPS kullanılmalı, güçlü sırlar Render Secret Environment Variables içinde tutulmalı ve SQLite verisi kalıcı disk/uygun yönetilen veritabanında saklanmalıdır.
 
 ### Android istemci sözleşmesi
 
@@ -144,3 +148,8 @@ Bu, Android'e bağlanmadan önceki temel geçiş kapısıdır; tek başına tam 
 - API token Android APK içine sabit gömülmemelidir. Nihai bağlantıda kısa ömürlü/yenilenebilir erişim belirteci sağlayan bir kimlik doğrulama servisi tercih edilmelidir.
 
 Android uygulamasına bu aşamada herhangi bir değişiklik yapılmamıştır. Önce backend testleri ve güvenlik kontrolleri tamamlanacak; gerçek sağlayıcı anahtarları son aşamada girilecektir.
+
+
+## Hesap tabanlı API kimlik doğrulaması (güvenlik güncellemesi)
+
+Örnek ortam değişkenleri `.env.example` içindedir. Üretim kurulumu için benzersiz bir `IRIS_AUTH_SECRET` (en az 32 karakter) ve `IRIS_REGISTRATION_KEY` tanımlayın. Bu değerleri yalnızca Render Environment bölümüne girin; sohbet, GitHub dosyası veya APK içine koymayın. İlk hesap `POST /v1/auth/register` ile davet anahtarı kullanılarak oluşturulur. Sonraki erişimlerde `POST /v1/auth/login` ile alınan 15 dakikalık bearer token kullanılır. İstek gövdelerinde bulunan `owner_id` token'daki kullanıcıyla eşleşmezse API 403 döndürür.
