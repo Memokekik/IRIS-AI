@@ -101,3 +101,19 @@ Bu aşama sesli asistan için cihazdan bağımsız bir metin geçidi sağlar:
 - Uyandırma kelimesi büyük/küçük harfe duyarsızdır ve yalnızca cümlenin başında aranır.
 
 **Gizlilik ve mevcut sınır:** Sunucu mikrofonu açmaz, ses kaydetmez veya ham ses dosyası almaz. Mikrofon izni, cihaz üzerinde konuşma tanıma, yerel/çevrimdışı uyandırma kelimesi dinleme, konuşmacı doğrulama ve TTS Android entegrasyonunda yapılacaktır. Bu repo aşamasındaki endpoint yalnızca tanınmış metinle çalışır; gerçek cihazda sürekli dinleme veya sesli yanıt henüz tamamlanmış sayılmaz. Sürekli dinleme açıkça kullanıcı tarafından etkinleştirilmeli, görünür bir kontrolle kapatılabilmeli ve pil/mahremiyet etkileri sınırlandırılmalıdır.
+
+
+## Uzmanlık modülleri (9. aşama)
+
+IRIS, gelen soruyu hafif ve deterministik bir yönlendiriciyle uygun uzmanlık modülüne ayırır:
+
+- `crypto_analysis`: kripto piyasaları, grafik/formasyon ve teknik analiz açıklamaları. Canlı veri yoksa fiyat veya piyasa bilgisi uydurmaz; emir çalıştırmaz.
+- `research`: genel bilgi, açıklama ve araştırma desteği.
+- `emergency_reference`: acil sağlık konularında yalnızca genel eğitim/referans; kişiye özel tanı veya tedavi/ilaç dozu vermez ve güncel yerel protokollere yönlendirir.
+
+Uç noktalar:
+- `GET /v1/expertise/modules`: kullanılabilir modülleri listeler.
+- `POST /v1/expertise/route`: `question` alanına göre seçilen modülü döndürür.
+- `POST /v1/expertise/ask`: soruyu seçilen modülün güvenlik ve alan talimatlarıyla mevcut modele gönderir.
+
+Yönlendirme anahtar kelime tabanlı ilk sürümdür; bağlamsal sınıflandırma veya canlı veri entegrasyonu değildir. Uzmanlık modülü yanıtları analiz/açıklama üretir; araç, dış işlem veya finansal emir çalıştırmaz.
