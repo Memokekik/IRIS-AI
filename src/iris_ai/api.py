@@ -188,9 +188,11 @@ async def health() -> HealthResponse:
 
 
 @app.post("/v1/chat", response_model=ChatResponse)
-async def chat(request: ChatRequest) -> ChatResponse:
+async def chat(request: ChatRequest, http_request: Request) -> ChatResponse:
+    owner_id = http_request.state.owner_id
+    scoped_id = f"{owner_id}:{request.conversation_id}" if request.conversation_id else None
     try:
-        return await core.chat(request)
+        return await core.chat(ChatRequest(message=request.message, conversation_id=scoped_id))
     except ProviderError as exc:
         raise HTTPException(status_code=502, detail=str(exc)) from exc
 
@@ -328,13 +330,14 @@ async def voice_wake(request: WakeWordRequest) -> WakeWordResponse:
 
 
 @app.post("/v1/voice/command", response_model=VoiceCommandResponse)
-async def voice_command(request: VoiceCommandRequest) -> VoiceCommandResponse:
+async def voice_command(request: VoiceCommandRequest, http_request: Request) -> VoiceCommandResponse:
+    owner_id = http_request.state.owner_id
     message = clean_voice_command(request.transcript)
     if not message:
         raise HTTPException(status_code=422, detail="No command was recognized after the wake word")
     try:
         response = await core.chat(ChatRequest(
-            message=message, conversation_id=request.conversation_id
+            message=message, conversation_id=(f"{owner_id}:{request.conversation_id}" if request.conversation_id else None)
         ))
         return VoiceCommandResponse(
             reply=response.reply,
