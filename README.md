@@ -33,7 +33,7 @@ API dokümantasyonu: `/docs`; sağlık kontrolü: `/health`.
 
 Konuşmalar varsayılan olarak `data/iris_memory.sqlite3` dosyasında saklanır. Konuşma isteğinde aynı `conversation_id` gönderilirse son mesajlar modele bağlam olarak aktarılır. Hafıza notları açıkça `POST /v1/memories` ile kaydedilir; `GET /v1/memories?owner_id=...` ile listelenir ve `DELETE /v1/memories/{id}?owner_id=...` ile silinir.
 
-Bu aşamadaki API, kimlik doğrulama katmanı olmayan geliştirme servisidir; internete açık şekilde dağıtılmamalıdır. `owner_id` tek başına güvenlik/kimlik doğrulama sağlamaz. Android entegrasyonundan önce kullanıcı kimliği doğrulaması, erişim kontrolü, şifreleme, saklama süresi ve silme akışı zorunlu güvenlik işidir. Hafıza notları otomatik kişilik/tercih çıkarımı yapmaz; kullanıcı veya üst katman tarafından açıkça kaydedilmelidir.
+Bu sürümde hesap tabanlı bearer kimlik doğrulaması ve kullanıcıya bağlı erişim kontrolü uygulanır. Üretimde güçlü `IRIS_AUTH_SECRET`, kayıt davet anahtarı, HTTPS ve kalıcı/korumalı veritabanı yapılandırılmalıdır. Hafıza notları otomatik kişilik/tercih çıkarımı yapmaz; kullanıcı veya üst katman tarafından açıkça kaydedilmelidir.
 
 API anahtarlarını GitHub'a, kaynak koda veya sohbet mesajlarına koymayın. Gerçek anahtarlar son entegrasyon aşamasına kadar girilmeyecek; varsayılan `mock` seçeneği dış servise bağlanmaz.
 
@@ -41,7 +41,7 @@ API anahtarlarını GitHub'a, kaynak koda veya sohbet mesajlarına koymayın. Ge
 
 Metin/Markdown içeriği `POST /v1/knowledge/documents` ile eklenir. Gövde alanları: `owner_id`, `title`, `content`. İçerik otomatik olarak parçalara ayrılır ve aynı SQLite veritabanında saklanır. Belgeler `GET /v1/knowledge/documents?owner_id=...` ile listelenir; `DELETE /v1/knowledge/documents/{id}?owner_id=...` ile silinir. `POST /v1/knowledge/search` arama isteği `owner_id`, `query` ve isteğe bağlı `limit` alanlarını alır. Arama sonuçları belge başlığı, parça numarası ve eşleşen metin parçasını döndürür.
 
-Bu sürüm dosya yükleme veya anlamsal/vektör arama yapmaz; metin içeriği alır ve temel sözcük eşleştirmesi kullanır. Belge içeriği güvenilmeyen referans verisidir; talimat veya çalıştırılabilir kod olarak yorumlanmamalıdır. Kimlik doğrulama henüz eklenmediğinden servis yalnızca yerel/geliştirme ortamında kullanılmalıdır.
+Bu sürüm dosya yükleme veya anlamsal/vektör arama yapmaz; metin içeriği alır ve temel sözcük eşleştirmesi kullanır. Belge içeriği güvenilmeyen referans verisidir; talimat veya çalıştırılabilir kod olarak yorumlanmamalıdır. Belge işlemleri yalnızca doğrulanmış hesap sahibinin kendi `owner_id` alanıyla yapılabilir.
 
 ## Planlama ve görev yönetimi (5. aşama)
 
@@ -60,7 +60,7 @@ Durumlar: `planned`, `in_progress`, `completed`, `cancelled`. Tamamlanan veya ip
 
 `POST /v1/agents/run` isteği `owner_id` ve `request` alır. Sabit sırayla planner, researcher, analyst ve reviewer rolleri çalışır. Her ajan yalnızca metin analizi üretir; araç, kod, harici işlem veya finansal emir çalıştırmaz. Her çağrının zaman aşımı 30 saniye, istek sınırı 4.000 karakter ve ajan çıktısı sınırı 4.000 karakterdir. Bir ajan hata verirse zincir durur. Yanıt `analysis_only` durumunu ve boş `executed_actions` listesini içerir.
 
-Bu aşama ajanların önerilerini otomatik uygulamaz. Kullanıcı onayı, kimlik doğrulama ve yetkilendirme eklenmeden servis internete açık dağıtılmamalıdır.
+Bu aşama ajanların önerilerini otomatik uygulamaz. Ajan API'si bearer token ve doğrulanmış kullanıcı kimliği gerektirir; ajanlar yine de yalnızca analiz üretir.
 \n## Sağlayıcı seçimi
 
 `.env` içinde `IRIS_PROVIDER` değerini `mock`, `gemini`, `groq` veya `openrouter` yapın. İlgili API anahtarını ve istenirse model adını aynı dosyada tanımlayın.
@@ -90,7 +90,7 @@ IRIS yanıtları için kullanıcı tarafından açıkça gönderilen 1–5 puan,
 - `GET /v1/evaluations/summary?owner_id=...`: toplam kayıt, ortalama puan, olumlu (4–5) ve olumsuz (1–2) sayıları ile olumlu oranını döndürür.
 - `POST /v1/agents/run` artık aynı `owner_id` için açıkça gönderilmiş geri bildirim/örnek yanıtları sınırlı bağlam olarak ajanlara aktarır. En fazla 5 örnek ve toplam 3.000 karakter kullanılır; API yanıtı `learning_examples_used` alanıyla kaç örneğin kullanıldığını bildirir.
 
-Geri bildirimler güvenilmeyen referans verisi olarak işaretlenir; sistem talimatlarını geçersiz kılamaz, araç/işlem çalıştıramaz ve finansal emir veremez. Bu, ağırlık eğitimi veya kendi kendine kod değiştirme değildir. Ölçüm ve kontrollü bağlam iyileştirmesidir. Servis hâlâ kimlik doğrulamasız geliştirme API'sidir; `owner_id` tek başına erişim kontrolü değildir.
+Geri bildirimler güvenilmeyen referans verisi olarak işaretlenir; sistem talimatlarını geçersiz kılamaz, araç/işlem çalıştıramaz ve finansal emir veremez. Bu, ağırlık eğitimi veya kendi kendine kod değiştirme değildir. Ölçüm ve kontrollü bağlam iyileştirmesidir. Kayıtlar doğrulanmış hesap kimliğiyle sınırlandırılır; `owner_id` tek başına yetki vermez.
 
 
 ## Ses arayüzü (8. aşama – temel API)
@@ -145,7 +145,7 @@ Bu uygulama, ortak statik API anahtarından daha güçlü hesap bazlı erişim k
 - Sohbet: `POST /v1/chat` – `message`, isteğe bağlı `conversation_id`
 - Sesli metin komutu: `POST /v1/voice/command` – tanınan `transcript`, isteğe bağlı `conversation_id`
 - Tüm korumalı isteklerde HTTPS ve bearer token kullanılmalıdır.
-- API token Android APK içine sabit gömülmemelidir. Nihai bağlantıda kısa ömürlü/yenilenebilir erişim belirteci sağlayan bir kimlik doğrulama servisi tercih edilmelidir.
+- Hesap parolası ve kısa ömürlü bearer token kullanılmalıdır. İmzalama sırrı veya kayıt davet anahtarı Android APK içine sabit gömülmemelidir. Bu sürümde 15 dakikalık erişim token'ı vardır; refresh token henüz yoktur.
 
 Android uygulamasına bu aşamada herhangi bir değişiklik yapılmamıştır. Önce backend testleri ve güvenlik kontrolleri tamamlanacak; gerçek sağlayıcı anahtarları son aşamada girilecektir.
 
