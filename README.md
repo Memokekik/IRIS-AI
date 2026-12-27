@@ -117,3 +117,29 @@ Uç noktalar:
 - `POST /v1/expertise/ask`: soruyu seçilen modülün güvenlik ve alan talimatlarıyla mevcut modele gönderir.
 
 Yönlendirme anahtar kelime tabanlı ilk sürümdür; bağlamsal sınıflandırma veya canlı veri entegrasyonu değildir. Uzmanlık modülü yanıtları analiz/açıklama üretir; araç, dış işlem veya finansal emir çalıştırmaz.
+
+
+
+## IRIS kimliği ve Android entegrasyon güvenliği (10. aşama – hazırlık)
+
+IRIS'in sabit kimliği `src/iris_ai/identity.py` içinde tanımlıdır. Sohbet çekirdeği bu kimliği her model isteğinin sistem bağlamına ekler; `GET /v1/identity` uygulamanın isim, rol, sürüm, imza ve çalışma ilkelerini almasını sağlar. Bu, IRIS'e tutarlı bir karakter ve çalışma biçimi kazandırır; başka bir modelin ağırlıklarının veya ChatGPT'nin kendisinin kopyalandığı anlamına gelmez.
+
+### API erişim koruması
+
+- `IRIS_ENV=development`: yerel geliştirme kolaylığı için token zorunlu değildir.
+- `IRIS_API_TOKEN` tanımlanırsa `/health` dışındaki tüm uç noktalar `Authorization: Bearer <token>` ister.
+- `IRIS_ENV=production` iken token yoksa API güvenli biçimde 503 döndürür; korumasız biçimde çalışmaz.
+- Token karşılaştırması sabit zamanlı karşılaştırmayla yapılır. Token kaynak koda veya GitHub'a yazılmamalıdır.
+
+Bu, Android'e bağlanmadan önceki temel geçiş kapısıdır; tek başına tam kullanıcı kimlik doğrulaması, kullanıcı bazlı yetkilendirme, TLS, anahtar rotasyonu veya veri şifrelemesinin yerini tutmaz. Üretim dağıtımından önce bunlar ayrıca tamamlanmalıdır.
+
+### Android istemci sözleşmesi
+
+- Sağlık: `GET /health`
+- IRIS kimliği: `GET /v1/identity`
+- Sohbet: `POST /v1/chat` – `message`, isteğe bağlı `conversation_id`
+- Sesli metin komutu: `POST /v1/voice/command` – tanınan `transcript`, isteğe bağlı `conversation_id`
+- Tüm korumalı isteklerde HTTPS ve bearer token kullanılmalıdır.
+- API token Android APK içine sabit gömülmemelidir. Nihai bağlantıda kısa ömürlü/yenilenebilir erişim belirteci sağlayan bir kimlik doğrulama servisi tercih edilmelidir.
+
+Android uygulamasına bu aşamada herhangi bir değişiklik yapılmamıştır. Önce backend testleri ve güvenlik kontrolleri tamamlanacak; gerçek sağlayıcı anahtarları son aşamada girilecektir.
