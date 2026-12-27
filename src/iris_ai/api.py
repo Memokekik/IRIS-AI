@@ -135,7 +135,7 @@ knowledge = KnowledgeStore()
 tasks = TaskStore()
 evaluations = EvaluationStore()
 core = IrisCore(provider=build_provider(), memory=memory)
-agents = AgentOrchestrator(core.provider.generate)
+agents = AgentOrchestrator(core.provider.generate, evaluations)
 
 
 @app.post("/v1/agents/run", response_model=AgentRunResponse)
