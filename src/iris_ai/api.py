@@ -41,11 +41,13 @@ def custom_openapi():
     schema.setdefault("components", {}).setdefault("securitySchemes", {})["BearerAuth"] = {
         "type": "http", "scheme": "bearer", "bearerFormat": "JWT"
     }
-    schema["security"] = [{"BearerAuth": []}]
-    if "/health" in schema.get("paths", {}):
-        for operation in schema["paths"]["/health"].values():
-            if isinstance(operation, dict):
-                operation["security"] = []
+    # Declare authentication on each API operation so Swagger UI reliably
+    # renders its Authorize control, including on mobile browsers.
+    for path, path_item in schema.get("paths", {}).items():
+        for method, operation in path_item.items():
+            if not isinstance(operation, dict):
+                continue
+            operation["security"] = [] if path == "/health" else [{"BearerAuth": []}]
     app.openapi_schema = schema
     return app.openapi_schema
 
