@@ -88,8 +88,9 @@ IRIS yanıtları için kullanıcı tarafından açıkça gönderilen 1–5 puan,
 - `POST /v1/evaluations`: değerlendirme kaydı ekler. Zorunlu alanlar: `owner_id`, `category`, `prompt`, `actual_output`, `rating` (1–5). `expected_output` ve `feedback` isteğe bağlıdır.
 - `GET /v1/evaluations?owner_id=...`: son değerlendirmeleri listeler; `limit` en fazla 100'dür.
 - `GET /v1/evaluations/summary?owner_id=...`: toplam kayıt, ortalama puan, olumlu (4–5) ve olumsuz (1–2) sayıları ile olumlu oranını döndürür.
+- `POST /v1/agents/run` artık aynı `owner_id` için açıkça gönderilmiş geri bildirim/örnek yanıtları sınırlı bağlam olarak ajanlara aktarır. En fazla 5 örnek ve toplam 3.000 karakter kullanılır; API yanıtı `learning_examples_used` alanıyla kaç örneğin kullanıldığını bildirir.
 
-Bu aşama ölçüm ve geri bildirim biriktirir; model ağırlıklarını, sistem talimatlarını veya kaynak kodunu otomatik değiştirmez. Gerçek öğrenme/iyileştirme adımları sonraki sürümlerde test ve insan onayıyla yapılacaktır. Servis hâlâ kimlik doğrulamasız geliştirme API'sidir; `owner_id` tek başına erişim kontrolü değildir.
+Geri bildirimler güvenilmeyen referans verisi olarak işaretlenir; sistem talimatlarını geçersiz kılamaz, araç/işlem çalıştıramaz ve finansal emir veremez. Bu, ağırlık eğitimi veya kendi kendine kod değiştirme değildir. Ölçüm ve kontrollü bağlam iyileştirmesidir. Servis hâlâ kimlik doğrulamasız geliştirme API'sidir; `owner_id` tek başına erişim kontrolü değildir.
 
 
 ## Ses arayüzü (8. aşama – temel API)
