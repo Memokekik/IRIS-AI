@@ -2,6 +2,7 @@ import httpx
 import pytest
 
 from iris_ai.providers.gemini import GeminiProvider
+from iris_ai.providers.anthropic import AnthropicProvider
 from iris_ai.providers.openai_compatible import OpenAICompatibleProvider
 
 
@@ -16,7 +17,7 @@ class FakeAsyncClient:
         return None
 
     async def post(self, url, **kwargs):
-        request = httpx.Request("POST", url, params=kwargs.get("params"))
+        request = httpx.Request("POST", url, params=kwargs.get("params"), headers=kwargs.get("headers"), json=kwargs.get("json"))
         response = await self.handler(request)
         response.request = request
         return response
@@ -47,3 +48,26 @@ async def test_gemini_provider_parses_response(monkeypatch):
 def test_provider_requires_api_key():
     with pytest.raises(ValueError):
         GeminiProvider(api_key="", model="test-model")
+
+
+@pytest.mark.asyncio
+async def test_anthropic_opus_provider_parses_text_and_ignores_thinking(monkeypatch):
+    async def handler(request):
+        assert request.url.path == "/v1/messages"
+        assert request.headers["x-api-key"] == "secret"
+        assert request.headers["anthropic-version"] == "2026-10-21"
+        return httpx.Response(200, json={"content": [
+            {"type": "thinking", "thinking": "private reasoning"},
+            {"type": "text", "text": "IRIS hazır."},
+        ]})
+
+    monkeypatch.setattr(httpx, "AsyncClient", lambda **kwargs: FakeAsyncClient(handler, **kwargs))
+    provider = AnthropicProvider(api_key="secret")
+    assert await provider.generate("Selam") == "IRIS hazır."
+
+
+def test_anthropic_provider_requires_key_and_valid_effort():
+    with pytest.raises(ValueError):
+        AnthropicProvider(api_key="")
+    with pytest.raises(ValueError):
+        AnthropicProvider(api_key="secret", effort="disabled")

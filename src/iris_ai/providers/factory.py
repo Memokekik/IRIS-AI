@@ -4,12 +4,28 @@ from iris_ai.config import setting, provider_name
 from iris_ai.providers.errors import ProviderError
 from iris_ai.providers.fallback import FallbackProvider
 from iris_ai.providers.gemini import GeminiProvider
+from iris_ai.providers.anthropic import AnthropicProvider
 from iris_ai.providers.mock import MockProvider
 from iris_ai.providers.openai_compatible import OpenAICompatibleProvider
 
 
 def build_provider():
     name = provider_name()
+    if name == "anthropic":
+        primary = AnthropicProvider(
+            api_key=setting("ANTHROPIC_API_KEY"),
+            model=setting("ANTHROPIC_MODEL", "claude-opus-5-6"),
+            effort=setting("ANTHROPIC_EFFORT", "medium"),
+            max_tokens=int(setting("ANTHROPIC_MAX_TOKENS", "8192")),
+        )
+        gemini_key = setting("GEMINI_API_KEY")
+        if not gemini_key or setting("IRIS_FALLBACK_ENABLED", "true").lower() in {"0", "false", "no"}:
+            return primary
+        fallback = GeminiProvider(
+            api_key=gemini_key,
+            model=setting("GEMINI_MODEL", "gemini-2.0-flash"),
+        )
+        return FallbackProvider(primary, fallback)
     if name == "mock":
         return MockProvider()
     if name == "gemini":
