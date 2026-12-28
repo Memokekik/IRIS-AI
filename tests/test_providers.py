@@ -2,6 +2,7 @@ import httpx
 import pytest
 
 from iris_ai.providers.gemini import GeminiProvider
+from iris_ai.providers.anthropic import AnthropicProvider
 from iris_ai.providers.openai_compatible import OpenAICompatibleProvider
 
 
@@ -16,7 +17,7 @@ class FakeAsyncClient:
         return None
 
     async def post(self, url, **kwargs):
-        request = httpx.Request("POST", url, params=kwargs.get("params"))
+        request = httpx.Request("POST", url, params=kwargs.get("params"), headers=kwargs.get("headers"), json=kwargs.get("json"))
         response = await self.handler(request)
         response.request = request
         return response
@@ -55,7 +56,6 @@ async def test_anthropic_opus_provider_parses_text_and_ignores_thinking(monkeypa
         assert request.url.path == "/v1/messages"
         assert request.headers["x-api-key"] == "secret"
         assert request.headers["anthropic-version"] == "2026-10-21"
-        payload = request.extensions.get("json")
         return httpx.Response(200, json={"content": [
             {"type": "thinking", "thinking": "private reasoning"},
             {"type": "text", "text": "IRIS hazır."},
