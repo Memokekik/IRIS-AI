@@ -4,6 +4,8 @@ Tasks are plans only. This module never executes external actions or trades.
 """
 from __future__ import annotations
 
+from iris_ai.db import connect_database, prepare_database_path, is_integrity_error
+
 import json
 import os
 import sqlite3
@@ -25,14 +27,11 @@ class TaskStore:
     def __init__(self, database_path: str | Path | None = None) -> None:
         configured = database_path or os.getenv("IRIS_MEMORY_DB", "data/iris_memory.sqlite3")
         self.database_path = str(configured)
-        if self.database_path != ":memory:":
-            Path(self.database_path).parent.mkdir(parents=True, exist_ok=True)
+        prepare_database_path(self.database_path)
         self._initialize()
 
-    def _connect(self) -> sqlite3.Connection:
-        db = sqlite3.connect(self.database_path)
-        db.row_factory = sqlite3.Row
-        return db
+    def _connect(self):
+        return connect_database(self.database_path)
 
     def _initialize(self) -> None:
         with self._connect() as db:
