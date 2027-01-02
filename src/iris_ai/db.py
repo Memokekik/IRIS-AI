@@ -109,7 +109,7 @@ def connect_database(database_path: str | Path):
     normalized = url
     if normalized.startswith("postgres://"):
         normalized = "postgresql://" + normalized[len("postgres://"):]
-    return _PgConnection(psycopg.connect(normalized, row_factory=dict_row))
+    return _PgConnection(psycopg.connect(normalized, row_factory=dict_row, prepare_threshold=None))
 
 
 def prepare_database_path(database_path: str | Path) -> None:
@@ -142,7 +142,7 @@ def migrate_sqlite_file_to_postgres(source_path: str | Path | None = None) -> di
                 "SELECT name FROM sqlite_master WHERE type='table'"
             ).fetchall()
         }
-        with psycopg.connect(url.replace("postgres://", "postgresql://", 1)) as new_db:
+        with psycopg.connect(url.replace("postgres://", "postgresql://", 1), prepare_threshold=None) as new_db:
             new_db.execute("""
                 CREATE TABLE IF NOT EXISTS iris_sqlite_migrations (
                     source_name TEXT PRIMARY KEY,
