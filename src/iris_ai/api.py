@@ -7,6 +7,7 @@ from fastapi.responses import JSONResponse
 from fastapi.openapi.utils import get_openapi
 from iris_ai.agents import AgentOrchestrator
 from iris_ai.auth import AuthStore, issue_access_token, verify_access_token
+from iris_ai.db import migrate_sqlite_file_to_postgres
 from iris_ai.auth_schemas import RegisterRequest, LoginRequest, TokenResponse
 from iris_ai.agent_schemas import AgentRunRequest, AgentRunResponse
 
@@ -169,6 +170,8 @@ knowledge = KnowledgeStore()
 tasks = TaskStore()
 evaluations = EvaluationStore()
 paper_trades = PaperTradeStore()
+# Copy any legacy local SQLite data once, without modifying or deleting the source file.
+legacy_migration = migrate_sqlite_file_to_postgres()
 core = IrisCore(provider=build_provider(), memory=memory)
 agents = AgentOrchestrator(core.provider.generate, evaluations, paper_trades)
 
