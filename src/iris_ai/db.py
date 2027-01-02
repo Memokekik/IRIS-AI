@@ -98,7 +98,9 @@ class _PgConnection:
 def connect_database(database_path: str | Path):
     url = database_url()
     if not url:
-        return sqlite3.connect(str(database_path))
+        connection = sqlite3.connect(str(database_path))
+        connection.row_factory = sqlite3.Row
+        return connection
     try:
         import psycopg
         from psycopg.rows import dict_row
