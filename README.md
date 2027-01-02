@@ -167,3 +167,12 @@ IRIS, kapanmış demo işlemlerinin sonuçlarını kullanıcı hesabına bağlı
 - Çoklu ajan sistemi en fazla 5 son demo işlem sonucunu sınırlı ve güvenilmeyen referans bağlamı olarak kullanır. Bu örnekler sistem talimatı değildir; model ağırlıklarını veya strateji kodunu otomatik değiştirmez.
 
 Bu backend aşaması, Android demo pozisyon kapatma akışına henüz bağlanmış sayılmaz. Android istemci entegrasyonu ve gerçek cihaz testi ayrıca yapılacaktır.
+
+
+## Neon PostgreSQL kalıcılığı
+
+IRIS, varsayılan olarak yerel SQLite ile çalışmaya devam eder. Neon PostgreSQL kullanmak için Render Environment bölümüne `IRIS_DATABASE_URL` adlı gizli değişken ekleyin ve Neon'un **Pooled connection string** değerini bu değişkene girin. Bağlantı adresi kaynak koda, GitHub'a veya sohbet mesajlarına yazılmamalıdır. Uygulama PostgreSQL yapılandırıldığında hesaplar, sohbet geçmişi, hafıza, bilgi tabanı, görevler, değerlendirmeler ve kapanmış demo işlem kayıtlarını PostgreSQL üzerinde tutar.
+
+İlk PostgreSQL başlangıcında `IRIS_SQLITE_MIGRATION_PATH` (varsayılan: `data/iris_memory.sqlite3`) dosyası varsa eski SQLite tabloları bir defaya mahsus aktarılır. Kaynak SQLite dosyası değiştirilmez veya silinmez; aktarım işareti PostgreSQL'de tutulur. Dosya mevcut değilse yeni PostgreSQL tabloları boş başlar. Taşıma öncesinde mevcut SQLite dosyasının ayrıca yedeklenmesi önerilir.
+
+PostgreSQL sürücüsü `psycopg[binary]` proje bağımlılığıdır. `IRIS_DATABASE_URL` tanımlanmadığında mevcut SQLite davranışı korunur.
