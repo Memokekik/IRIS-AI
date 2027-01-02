@@ -115,3 +115,73 @@ def connect_database(database_path: str | Path):
 def prepare_database_path(database_path: str | Path) -> None:
     if not is_postgres() and str(database_path) != ":memory:":
         Path(database_path).parent.mkdir(parents=True, exist_ok=True)
+
+
+def migrate_sqlite_file_to_postgres(source_path: str | Path | None = None) -> dict[str, int]:
+    """Copy legacy IRIS tables once; source SQLite file is never modified or deleted."""
+    url = database_url()
+    if not url:
+        return {}
+    source = Path(source_path or os.getenv("IRIS_SQLITE_MIGRATION_PATH", "data/iris_memory.sqlite3"))
+    if not source.is_file():
+        return {}
+    tables = (
+        "auth_users", "messages", "memories", "knowledge_documents",
+        "knowledge_chunks", "tasks", "evaluations", "paper_trade_reviews",
+    )
+    try:
+        import psycopg
+    except ImportError as exc:
+        raise RuntimeError("PostgreSQL migration requires psycopg[binary]") from exc
+
+    counts: dict[str, int] = {}
+    with sqlite3.connect(str(source)) as old_db:
+        old_db.row_factory = sqlite3.Row
+        available = {
+            row["name"] for row in old_db.execute(
+                "SELECT name FROM sqlite_master WHERE type='table'"
+            ).fetchall()
+        }
+        with psycopg.connect(url.replace("postgres://", "postgresql://", 1)) as new_db:
+            new_db.execute("""
+                CREATE TABLE IF NOT EXISTS iris_sqlite_migrations (
+                    source_name TEXT PRIMARY KEY,
+                    migrated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+                )
+            """)
+            marker = str(source.resolve())
+            if new_db.execute(
+                "SELECT 1 FROM iris_sqlite_migrations WHERE source_name=%s", (marker,)
+            ).fetchone():
+                return {}
+            for table in tables:
+                if table not in available:
+                    continue
+                columns = [row["name"] for row in old_db.execute(
+                    f'PRAGMA table_info("{table}")'
+                ).fetchall()]
+                if not columns:
+                    continue
+                rows = old_db.execute(f'SELECT * FROM "{table}"').fetchall()
+                if not rows:
+                    counts[table] = 0
+                    continue
+                col_sql = ", ".join(f'"{name}"' for name in columns)
+                placeholders = ", ".join(["%s"] * len(columns))
+                statement = (
+                    f'INSERT INTO "{table}" ({col_sql}) VALUES ({placeholders}) '
+                    "ON CONFLICT DO NOTHING"
+                )
+                new_db.executemany(statement, [tuple(row[name] for name in columns) for row in rows])
+                counts[table] = len(rows)
+                if "id" in columns:
+                    max_id = max((int(row["id"]) for row in rows), default=0)
+                    new_db.execute(
+                        "SELECT setval(pg_get_serial_sequence(%s, 'id'), %s, %s)",
+                        (table, max(max_id, 1), max_id > 0),
+                    )
+            new_db.execute(
+                "INSERT INTO iris_sqlite_migrations(source_name) VALUES (%s) ON CONFLICT DO NOTHING",
+                (marker,),
+            )
+    return counts
